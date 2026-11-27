@@ -177,15 +177,15 @@ def return_largest_component(points: np.ndarray,
     print(len(points))
     return CC0
 
-def footprint(points : np.ndarray, voxelsize: float, direction : int = 2, subsample : int = 1,  verbose : bool = False)-> np.ndarray:
+
+def footprint(points: np.ndarray, voxelsize: float, direction: int = 2, subsample: int = 1,  verbose: bool = False) -> np.ndarray:
     """A convenience function wich returns the pixelised footprint of a mesh
     """
 
-    axes = {0,1,2} - {direction}
+    axes = {0, 1, 2} - {direction}
     if verbose is True:
         print("chosen set of directions: ", axes)
     ax1, ax2 = axes
-
 
     max1, min1 = np.max(points[::50, ax1]), np.min(points[::50, ax1])
     max2, min2 = np.max(points[::50, ax2]), np.min(points[::50, ax2])
@@ -197,7 +197,7 @@ def footprint(points : np.ndarray, voxelsize: float, direction : int = 2, subsam
     xi = np.linspace(min1, max1, n1)
     yi = np.linspace(min2, max2, n2)
     xxi, yyi = np.meshgrid(xi, yi)
-    
+
     if verbose is True:
         print("chosen voxel size: ", voxelsize)
         print("arr shape: ", arr.shape)
@@ -205,14 +205,12 @@ def footprint(points : np.ndarray, voxelsize: float, direction : int = 2, subsam
 
     for j, row in enumerate(arr):
         for i, col in enumerate(row):
-            squaredist = (points[::subsample, ax1] - xxi[j,i])**2 + (points[::subsample, ax2] - yyi[j,i])**2
+            squaredist = (points[::subsample, ax1] - xxi[j, i]
+                          )**2 + (points[::subsample, ax2] - yyi[j, i])**2
             iscovered = np.any(squaredist < 2*voxelsize**2)
             arr[j, i] = iscovered.astype(int)
 
     return arr, [min1, max1, min2, max2]
-    
-
-
 
 
 def array_to_o3d(pointcloud: np.ndarray):
@@ -516,7 +514,7 @@ def return_edge_midpoints(mesh, adjacent_triangles):
     return edge_centroids, dbscan_labels
 
 
-def return_source_target(mesh, adjacent_triangles, eps=0.1) -> tuple:
+def return_source_target(mesh, adjacent_triangles, eps=0.1, verbose=False) -> tuple:
     """Analyses the mesh geometry, finds the two largest ring openings, computes the centre of
     mass of each ring, adjusts a plane to the ring vertex coordinates, then computes a direction in which to shift
     the ring centre of mass to put the source into the mesh. 
@@ -532,6 +530,7 @@ def return_source_target(mesh, adjacent_triangles, eps=0.1) -> tuple:
     """
     # find the rings (the largest two clusters of points lying on edges.)
     edge_midpoints, labels = return_edge_midpoints(mesh, adjacent_triangles)
+
     # fit a plane into the direction of the passage.
     # find the two largest connected components associated with rings.
 
@@ -546,8 +545,15 @@ def return_source_target(mesh, adjacent_triangles, eps=0.1) -> tuple:
 
     # fit a plane to the cloud corresponding to edge midpoints, return a point in this plane and the
     # normal vector.
+    if verbose is True:
+        print("ring1", ring1)
+        print("ring2", ring2)
     P1, nP1 = adjust_plane(ring1)
     P2, nP2 = adjust_plane(ring2)
+
+    if verbose is True:
+        print("P1, nP1", P1, nP1)
+        print("P2, nP2", P2, nP2)
 
     P1_neighbours = np.logical_and(np.abs((P1 - mesh.centroids) @ nP1) < 2 * eps,
                                    np.linalg.norm((P1 - mesh.centroids), axis=1) < 10 * eps)

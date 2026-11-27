@@ -26,6 +26,7 @@ from tqdm import tqdm
 from stl import mesh
 from warnings import catch_warnings, filterwarnings
 
+
 def compute_ngon_perimeter(a: np.ndarray) -> float:
     """compute_ngon_perimeter calculates the perimeter of a closed polygon 
     whose vertex i coordinates are given by x[i] and y[i]
@@ -97,6 +98,7 @@ def compute_convex_hull(a: np.ndarray) -> np.ndarray:
     hull_vertices = np.array((a[hull.vertices, 0], a[hull.vertices, 1])).T
 
     return hull_vertices
+
 
 def make_ellipse(a: float, b: float, theta: float, npoints=500) -> np.ndarray:
     """
@@ -187,7 +189,7 @@ def rotate(u: np.ndarray, theta: float = 0) -> np.ndarray:
     """
     returns the rotation matrix given a unit vector u for direction and an angle theta.
     see also: orientations and rotations: https.//doi.org/10.1007/978-3-662-09156-2
-    
+
     :param u: the direction vector
     :type u: np.ndarray
     :param theta: the angle of rotation in radians, defaults to 0
@@ -223,7 +225,7 @@ def rotate(u: np.ndarray, theta: float = 0) -> np.ndarray:
     return R
 
 
-def fit_ellipse(points2d : np.ndarray , verbose=False, npoints=500)-> tuple:
+def fit_ellipse(points2d: np.ndarray, verbose=False, npoints=500) -> tuple:
     """Determine a best-fit ellipse on a 2D closed planar curve
 
     :param points2d: the closed planar curve.
@@ -235,7 +237,6 @@ def fit_ellipse(points2d : np.ndarray , verbose=False, npoints=500)-> tuple:
     :return: a tuple contaning the parametrised best fit ellipse and its various components
     :rtype: type
     """
-
 
     # first part is PCA transform of the shape.
     mean_points2d = np.mean(points2d, axis=0)
@@ -264,7 +265,7 @@ def fit_ellipse(points2d : np.ndarray , verbose=False, npoints=500)-> tuple:
     D = np.diag(D)
     # k is a scaling factor to make the ellipse area equal to that of the ngon
     k = np.sqrt(area / (np.sqrt(np.linalg.det(Sigma))*np.pi))
-    
+
     # determined ellipse using the following parametrisation
     t = np.linspace(0, 2*np.pi, npoints)
     Y = np.vstack((np.cos(t), np.sin(t)))
@@ -352,7 +353,7 @@ def vec2vec_rotation(f: np.ndarray, t: np.ndarray, verbose: bool = False) -> np.
         return R
 
 
-def to2D(points3d : np.ndarray, nP : np.ndarray, returnTransform : bool =False, verbose : bool =False)-> tuple:
+def to2D(points3d: np.ndarray, nP: np.ndarray, returnTransform: bool = False, verbose: bool = False) -> tuple:
     """Reproject a 3d closed planar into a 2D coordinate system in the plane. 
     First a rotation to verticalise the plane, then a rotation to align horizontal lines
     with the E-W cardinal directions is calculated.
@@ -369,7 +370,7 @@ def to2D(points3d : np.ndarray, nP : np.ndarray, returnTransform : bool =False, 
     :return: _description_
     :rtype: tuple
     """
-    
+
     if np.sign(nP[2]) != 0:
         d = nP * np.sign(nP[2])
     else:
@@ -391,12 +392,12 @@ def to2D(points3d : np.ndarray, nP : np.ndarray, returnTransform : bool =False, 
     points2d = pp_rotated.T[:, [0, 2]]
 
     if returnTransform is False:
-        R1, R2 =  None, None
+        R1, R2 = None, None
 
     return points2d, R1, R2
 
 
-def is_closed(a : np.ndarray, tol : float=1e-1) -> bool:
+def is_closed(a: np.ndarray, tol: float = 1e-1) -> bool:
     """ 
     Is a 2d polygon section closed within a given tolerance?  
     """
@@ -446,7 +447,7 @@ def compute_circular_variance(a: np.ndarray, c: np.ndarray, A: float):
     return circular_variance
 
 
-def compute_polygon_solidity(point2d: np.ndarray)-> float:
+def compute_polygon_solidity(point2d: np.ndarray) -> float:
     """Compute the ratio of section area to section convexhull area
     this is the convexhull solidity, varying from 0 to 1 (fully convex section)
 
@@ -484,7 +485,7 @@ def return_below_fill_height(points2d: np.ndarray, fill_height: float = 1) -> Li
     # define the cut line
     line = LineString([[bounds[0], bounds[2]+fill_height*(bounds[3]-bounds[2])],
                       [bounds[1], bounds[2]+fill_height*(bounds[3]-bounds[2])]])
-    
+
     # store the sections as a list of new polygons
     split_sections = split(polysection, line)
 
@@ -567,8 +568,13 @@ def compute_composite_dh(section, fill_fraction):
 def describe(section: np.ndarray) -> dict:
 
     # call all predefined geometry functions
-    cog = centre_of_gravity(
-        np.vstack([section.T, np.zeros(len(section))]).T)[:-1]
+    if section.shape[1] == 2:
+        cog = centre_of_gravity(
+            np.vstack([section.T, np.zeros(len(section))]).T)[:-1]
+    else:
+        cog = centre_of_gravity(
+            section)
+
     area = compute_ngon_area(section)
     perimeter = compute_ngon_perimeter(section)
     max_chord_length = compute_max_pairwise_distance(section)
@@ -579,9 +585,14 @@ def describe(section: np.ndarray) -> dict:
     hydraulic_diameter = compute_ngon_dh(area, perimeter)
     circular_variance = compute_circular_variance(section, cog, area)
     closed = is_closed(section)
-
-    bf_ellipse, ellipse_area, _, ellipse_aspect_ratio, ellipse_axes, ellipse_eigenvalues, ellipse_rotation = fit_ellipse(
-        section)
+    try:
+        bf_ellipse, ellipse_area, _, ellipse_aspect_ratio, ellipse_axes, ellipse_eigenvalues, ellipse_rotation = fit_ellipse(
+            section)
+        ell_rot = np.deg2rad(ellipse_rotation)
+    except ValueError:
+        bf_ellipse, ellipse_area, ellipse_aspect_ratio, ellipse_axes, ellipse_eigenvalues, ell_rot = None, None, None, [
+            [np.nan, np.nan], [np.nan, np.nan]], [np.nan, np.nan], None
+        pass
 
     description = dict(
         cog=cog,
@@ -591,7 +602,7 @@ def describe(section: np.ndarray) -> dict:
         ellipse_aspect_ratio=ellipse_aspect_ratio,
         ellipse_axes=ellipse_axes,
         ellipse_eigenvalues=ellipse_eigenvalues,
-        ellipse_rotation=np.deg2rad(ellipse_rotation),
+        ellipse_rotation=ell_rot,
         perimeter=perimeter,
         solidity=solidity,
         hydraulic_diameter=hydraulic_diameter,
@@ -631,6 +642,7 @@ def levi_civita_tensor(n):
         arr[x] = int(np.linalg.det(mat))
 
     return arr
+
 
 def mesh_intersect(theMesh, P: np.ndarray, nP: np.ndarray, verbose=False) -> tuple:
     """Computes the intersection between a mesh and plane defined by a point and normal vector.
@@ -802,6 +814,7 @@ def mesh_intersect(theMesh, P: np.ndarray, nP: np.ndarray, verbose=False) -> tup
                 P - np.mean(M[ring_bool], axis=0))
             ring_dic[f"ring{c}_extent"] = np.prod(
                 np.sqrt(ordered_eigenvalues[1:]))
+            ring_dic[f"ring{c}_length"] = np.sum(ring_bool)
 
             rings.append(ring_dic)
 
@@ -815,10 +828,13 @@ def mesh_intersect(theMesh, P: np.ndarray, nP: np.ndarray, verbose=False) -> tup
             print(np.argmin(
                 [ring[f"P_mean_ring{c}"]/ring[f"ring{c}_extent"] for c, ring in enumerate(rings)]))
 
-        thering = np.argmin(
+        theclosestring = np.argmin(
             [ring[f"P_mean_ring{c}"] for c, ring in enumerate(rings)])
 
-        theringbool = rings[thering][f"ring{thering}_bool"]
+        thelargestring = np.argmax(
+            [ring[f"ring{c}_length"] for c, ring in enumerate(rings)])
+
+        theringbool = rings[thelargestring][f"ring{thelargestring}_bool"]
         M = M[theringbool].copy()
         M1M2 = M1M2[theringbool].copy()
         nOmega = nOmega[theringbool].copy()
@@ -892,10 +908,10 @@ def mesh_intersect(theMesh, P: np.ndarray, nP: np.ndarray, verbose=False) -> tup
     return M[best_path], nOmega_ord, M1M2_ord, W, area, nP
 
 
-def describe_heuristics(themesh : mesh.Mesh, centreline : np.ndarray, tangent_vectors : np.ndarray, k =1):
+def describe_heuristics(themesh: mesh.Mesh, centreline: np.ndarray, tangent_vectors: np.ndarray, k=1):
 
     # read the centreline, start and end points and the tangent vectors.
-    ct = centreline 
+    ct = centreline
     P1 = ct[0]
     P2 = ct[-1]
     ct_vecs = tangent_vectors
@@ -905,25 +921,26 @@ def describe_heuristics(themesh : mesh.Mesh, centreline : np.ndarray, tangent_ve
     sections2d = []
 
     for thesection in tqdm(thesections[::k], total=int(n/k)):
-        if (np.linalg.norm(ct_vecs[thesection]))**2 < 1e-6 :
+        if (np.linalg.norm(ct_vecs[thesection]))**2 < 1e-6:
             print("null vector!")
-            
-        else: 
+
+        else:
             thevec = ct_vecs[thesection] / np.linalg.norm(ct_vecs[thesection])
             intersect = mesh_intersect(themesh, ct[thesection], thevec)
             if intersect is not None:
                 polyline3d = intersect[0]
-                section2d, _, _ = to2D(polyline3d, ct_vecs[thesection], returnTransform=True, verbose=False)
+                section2d, _, _ = to2D(
+                    polyline3d, ct_vecs[thesection], returnTransform=True, verbose=False)
                 sections2d.append(section2d)
 
-    # the three descriptors under consideration are these. 
-    
+    # the three descriptors under consideration are these.
+
     areas = []
     aspect_ratios = []
     dhs = []
 
-    tortuosity = np.sum(np.linalg.norm(ct[1:]-ct[:-1], axis =1)) / np.linalg.norm(P2-P1)
-
+    tortuosity = np.sum(np.linalg.norm(
+        ct[1:]-ct[:-1], axis=1)) / np.linalg.norm(P2-P1)
 
     for section2d in sections2d:
         try:
@@ -931,11 +948,12 @@ def describe_heuristics(themesh : mesh.Mesh, centreline : np.ndarray, tangent_ve
             areas.append(description["area"])
             dhs.append(description["hydraulic_diameter"])
             aspect_ratios.append(description["ellipse_aspect_ratio"])
-            
+
         except ValueError:
-            print("invalid section")   
-    
+            print("invalid section")
+
     return areas, np.mean(areas), aspect_ratios, np.mean(aspect_ratios), dhs, np.mean(dhs), tortuosity
+
 
 DESCRIPTOR_MAP = {"area": {"name": "area",
                            "unit": "m$^2$",

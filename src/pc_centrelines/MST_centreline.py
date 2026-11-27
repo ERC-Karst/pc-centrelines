@@ -31,7 +31,8 @@ def return_MST_centrelines(mesh_path,
                            delta: float = DELTA,
                            verbose: bool = False,
                            to_dxf: bool = False,
-                           demo: bool = False
+                           demo: bool = False,
+                           output_dir: str = None
                            ) -> dict:
     """A function encapsulating the voxel-based centrelining process from a mesh.
         It is a wrapper on the C++ voxeliser and b-spline executables.
@@ -57,8 +58,10 @@ def return_MST_centrelines(mesh_path,
     # find out the conduit name and id
     conduit_name = split(mesh_path)[-1][:-4]
     id = split(split(mesh_path)[0])[-1].split("_")[0]
-    thedir = f"../data//{id}_{conduit_name}//mst"
-
+    if output_dir is None:
+        thedir = f"../data//{id}_{conduit_name}//mst"
+    else:
+        thedir = output_dir
     # set up the path to voxelizer executable
     voxelize_path = abspath(
         normpath(f"../src/pc_centrelines/centreliner/voxelize.exe"))
@@ -128,7 +131,7 @@ def return_MST_centrelines(mesh_path,
     if to_dxf:
         writeDXFPath(f"{thedir}/centerline.dxf", p1)
     # simplified polygonal path
-    p2 = simplify.douglasPeucker(DELTA, p1)
+    p2 = simplify.douglasPeucker(2*delta, p1)
     if to_dxf:
         writeDXFPath(f"{thedir}/centerline-simplified.dxf", p2)
 
@@ -157,7 +160,7 @@ def return_MST_centrelines(mesh_path,
     runModule(
         "../src/pc_centrelines/centreliner/bspliner",
         [
-            str(len(p2) / 3),
+            str(len(p2) / 2),
             f"{thedir}/path.bin",
             f"{thedir}/bspline1.bin"
         ]
@@ -166,7 +169,7 @@ def return_MST_centrelines(mesh_path,
     runModule(
         "../src/pc_centrelines/centreliner/bspliner",
         [
-            str(len(p2) / 3),
+            str(len(p2) / 2),
             f"{thedir}/path-simplified.bin",
             f"{thedir}/bspline-simplified.bin",
         ]
